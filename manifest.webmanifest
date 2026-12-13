@@ -1,0 +1,18 @@
+{
+  "name": "お手合わせ",
+  "short_name": "お手合わせ",
+  "lang": "ja",
+  "description": "猫の手が動いたら、指を離す。指一本で遊べる黒猫との真剣勝負。",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffedb9",
+  "theme_color": "#ffdf95",
+  "icons": [
+    {"src": "icon-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "icon-512.png", "type": "image/png", "sizes": "512x512"},
+    {"src": "maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
+  ]
+}

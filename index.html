@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ffdf95">
+<title>お手合わせ</title>
+<meta name="description" content="猫の手が動いたら、指を離す。指一本で遊べる黒猫との真剣勝負。">
+<link rel="canonical" href="https://dimsylph-max.github.io/oteawase/">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="お手合わせ">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="お手合わせ">
+<meta property="og:description" content="猫の手が動いたら、指を離す。耳も、尻尾も、まだ。">
+<meta property="og:url" content="https://dimsylph-max.github.io/oteawase/">
+<meta property="og:image" content="https://dimsylph-max.github.io/oteawase/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="お手合わせ。机に白い前足をのせて、こちらを見つめる黒猫。">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100vh;height:100dvh;display:grid;place-items:center;background:#211d24;overflow:hidden;overscroll-behavior:none}
+canvas{display:block;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none}
+</style>
+</head>
+<body>
+<canvas tabindex="0" role="button" aria-label="お手合わせ。丸に指を置いて、猫の手が動いたら離す。スペースキーでも遊べます。猫の顔をなぞると撫でられます。"></canvas>
+<script>
+'use strict'
+const board=document.querySelector('canvas'),c=board.getContext('2d',{alpha:false})
+const TAU=Math.PI*2, {sin,cos,exp,pow,abs,min,max,sqrt,random}=Math
+const ink='#22212a',dark='#161722',white='#fff3d6',nose='#fc8169',eye='#ffd154',rust='#9d4834'
+const clamp=(v,a=0,b=1)=>max(a,min(b,v)),lerp=(a,b,f)=>a+(b-a)*f
+function smooth(a,b,v){let k=clamp((v-a)/(b-a));return k*k*(3-2*k)}
+function oval(x,y,a,b,col,rot=0){
+ c.beginPath();c.ellipse(x,y,max(a,.01),max(b,.01),rot,0,TAU);c.fillStyle=col;c.fill()
+}
+function line(path,color,width=1){c.lineJoin=c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(path))}
+function fill(path,color){c.fillStyle=color;c.fill(new Path2D(path))}
+function ring(x,y,r,col,width=1){c.beginPath();c.arc(x,y,r,0,TAU);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+function wash(y,h,a,b){let l=c.createLinearGradient(0,y,0,y+h);l.addColorStop(0,a);l.addColorStop(1,b);return l}
+function inside(x,y,angle,fun){c.save();c.translate(x,y);c.rotate(angle);fun();c.restore()}
+function label(s,y,alpha=1,size=19){
+ if(!s||alpha<=0)return
+ c.save();c.globalAlpha=alpha;c.fillStyle=ink
+ c.font='bold '+size+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
+ c.textAlign='center';c.textBaseline='middle';if('letterSpacing' in c)c.letterSpacing='1px'
+ c.fillText(s,200+(s.endsWith('。')?size*.23:0),y);c.restore()
+}
+let H,E,Y,D,sky,desk,grain
+function layer(draw){
+ let b=document.createElement('canvas');b.width=board.width;b.height=board.height
+ let p=b.getContext('2d');p.scale(D,D);draw(p);return b
+}
+function resize(){
+ let w=min(innerWidth,innerHeight/1.59),h=min(innerHeight,w*2.33)
+ H=400*h/w;E=H*.32+116;Y=E+(H-E)*.54;D=min(3,max(1.5,devicePixelRatio*w/400))
+ board.width=400*D;board.height=H*D;board.style.width=w+'px';board.style.height=h+'px'
+ c.setTransform(D,0,0,D,0,0)
+ sky=layer(p=>{
+  p.fillStyle=wash(0,E,'#ffedb9','#ffd271');p.fillRect(0,0,400,H)
+  p.fillStyle='#f4a54743'
+  p.fill(new Path2D('M0 0H128L0 200Z M148 0H168L0 258V226Z M400 22V600H17Z'))
+  p.fillStyle='#fff6ca9c';p.fill(new Path2D('M400 110V165L203 470H168Z'))
+  for(let y=0;y<E;y+=4)for(let x=(y%8)/2;x<400;x+=4)if(x+y*.65<128||x+y*.65>430){
+   p.fillStyle='#b4673220';p.beginPath();p.arc(x,y,.75,0,TAU);p.fill()
+  }
+ })
+ desk=layer(p=>{
+  p.fillStyle=wash(E,H-E,'#f7a469','#f28457');p.fillRect(0,E,400,H)
+  p.fillStyle='#ffcf87';p.fillRect(0,E,400,4)
+  p.fillStyle='#fff4a927';p.fill(new Path2D('M-40 '+(E+110)+'L440 '+(E+14)+'v87L-40 '+(E+207)+'Z'))
+  p.fillStyle='#b5453226';p.fill(new Path2D('M400 '+(H-109)+'V'+H+'H-80Z'))
+  for(let i=0;i<140;i++){
+   let x=random()*520-110,y=E+6+random()*(H-E),l=random()**2*156
+   p.strokeStyle=random()<.5?'#ffecae4f':'#bd4a3530';p.lineWidth=.4+random()*.9
+   p.beginPath();p.moveTo(x,y);p.quadraticCurveTo(x+l*.5,y+random()*2,x+l,y);p.stroke()
+  }
+ })
+ grain=layer(p=>{
+  let img=p.createImageData(board.width,board.height),d=img.data
+  for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=random()<.5?0:255;d[i+3]=random()*13}
+  p.putImageData(img,0,0)
+ })
+}
+resize();onresize=resize
+// The cat has a clock, never a look-ahead at the player's release.
+let audio,noise,rumble
+function unlock(){
+ try{
+ if(!audio){
+ audio=new(window.AudioContext||window.webkitAudioContext)()
+ noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate)
+ let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=random()*2-1
+ }
+ if(audio.state==='suspended')audio.resume()
+ }catch{}
+}
+function tap(pitch,length,volume,hiss=false,delay=0){
+ if(!audio)return
+ let t=audio.currentTime+delay,g=audio.createGain(),o=hiss?audio.createBufferSource():audio.createOscillator()
+ if(hiss){o.buffer=noise;let f=audio.createBiquadFilter();f.frequency.value=pitch;o.connect(f);f.connect(g)}
+ else{o.frequency.setValueAtTime(pitch,t);o.frequency.exponentialRampToValueAtTime(pitch*.47,t+length*.68);o.connect(g)}
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+length)
+ g.connect(audio.destination);o.start(t);o.stop(t+length)
+}
+function purr(on){
+ if(!audio)return
+ let t=audio.currentTime
+ if(!on){if(rumble){rumble.g.gain.setTargetAtTime(0,t,.07);rumble.o.stop(t+.4);rumble=null}return}
+ if(rumble)return
+ let g=audio.createGain(),o=audio.createOscillator()
+ o.setPeriodicWave(audio.createPeriodicWave(new Float32Array(13),Float32Array.from([0,0,.1,.4,.7,.9,1,.7,.45,.29,.2,.11,.03])))
+ o.frequency.value=24;g.gain.value=0;o.connect(g);g.connect(audio.destination);o.start();rumble={o,g}
+}
+const now=()=>performance.now()/1000
+let mode='idle',down=null,since=0,launch=0,flight=.46,hit=0,release=0,side=1,turn=0,streak=0,early=0
+let feint=0,trick=0,px=200,py=0,lookX=200,lookY=0,blink=0,nextBlink=now()+2.1,stamp=0,swipeSound=false,dozeAtRelease=0
+function sleepiness(t){return smooth(hit+.64,hit+1.85,t)}
+// Seconds after the paw touches down. Keep the two licks slightly uneven.
+const licks=[.705,1.125],finishGroom=1.63
+let nextLick=0
+function windowed(t,a,b,c,d){return smooth(a,b,t)*(1-smooth(c,d,t))}
+function lickAt(elapsed){
+ let reach=0
+ for(let start of licks){
+  let u=elapsed-start
+  reach=max(reach,windowed(u,0,.086,.139,.271))
+ }
+ return reach
+}
+// Petting is independent of the match. A second finger can reach a sleeping cat.
+let face,petId=null,petX=0,petY=0,touchAt=-5,letGo=-5,stroke=0,rub=0,cheek=0,brow=0
+let boopAt=-5,pawAt=-5,pawSide=1
+let askAt=-5,askSide=1,lastStroke=-5,nextAsk=0,petDistance=0
+let flickAt=-5,flickSide=-1,nextFlick=now()+1.8,slowAt=-5
+let wiggleAt=-5,tipAt=-5,wiggleSide=1
+function listen(t,s){
+ flickAt=t;flickSide=s;nextFlick=t+2.4+4.5*random()
+}
+function askAgain(t){
+ // A pause in a stroke can be an invitation. Ask only once per bout.
+ if(mode!=='idle'||t<nextAsk||t-touchAt<.84||petDistance<52)return
+ askAt=t;nextAsk=t+2.6;petDistance=0
+ askSide=abs(cheek)>.15?Math.sign(cheek):petX>=200?1:-1
+ slowAt=-5
+}
+function localFace(x,y){
+ let dx=(x-face.x)/face.scale,dy=(y-face.y)/face.scale
+ return [dx*cos(face.roll)+dy*sin(face.roll),dy*cos(face.roll)-dx*sin(face.roll)]
+}
+function pet(x,y,id,begin){
+ if(!face||petId!==null&&petId!==id)return false
+ let [u,v]=localFace(x,y),pad=petId===id?26:0
+ let onHead=(u/(141+pad))**2+(v/(99+pad))**2<1
+ let onEar=abs(u)<126+pad&&abs(u)>55&&v<0&&v>-70-abs(u)*.61-pad
+ if(!onHead&&!onEar){
+  if(begin&&mode==='idle'&&Math.hypot(abs(x-200)-101,y-E-14)<38){
+   pawSide=x<200?-1:1;pawAt=now();tap(320,.095,.07);return true
+  }
+  stopPet(id);return false
+ }
+ if(petId===null){
+  petId=id;touchAt=lastStroke=now();stroke=0;petDistance=0;askAt=slowAt=-5
+  if(begin&&mode==='idle'&&Math.hypot(u,v-19)<18){
+   boopAt=touchAt;tap(660,.09,.046);tap(910,.09,.035,false,.05)
+  }
+ }else{
+  const distance=Math.hypot(x-petX,y-petY)
+  if(distance>.4)lastStroke=now()
+  petDistance+=distance
+  stroke=min(1,stroke+distance/120)
+ }
+ petX=x;petY=y
+ return true
+}
+function stopPet(id){
+ if(id!==petId||id===null)return
+ petId=null;letGo=now();askAgain(letGo)
+ if(mode!=='caught')purr(false)
+}
+function petPose(t,dt){
+ let touching=petId!==null
+ if(touching){
+  if(t-lastStroke>.34)askAgain(t)
+  let follow=1-exp(-dt*12)
+  cheek=lerp(cheek,clamp((petX-200)/104,-1,1),follow)
+  brow=lerp(brow,clamp((E-103-petY)/72,-1,1),follow)
+  if(mode==='idle'&&t-touchAt>.35){
+   purr(true)
+   if(rumble){
+    rumble.g.gain.value=smooth(.35,.85,t-touchAt)*(.045+.023*sin(t*4)+.038*stroke)
+    rumble.o.frequency.value=24+cos(t*4)+stroke*3
+   }
+  }
+ }
+ stroke*=exp(-2.4*dt)
+ // Stay against the fingertip for a beat, even after a short tap.
+ let contact=touching||t-letGo<.16
+ rub=lerp(rub,contact?1:0,1-exp(-dt*(contact?15:6)))
+}
+function start(x,y,id){
+ let t=now();advance(t)
+ if(down!==null||mode!=='idle')return
+ unlock()
+ if(pet(x,y,id,true))return
+ if(Math.hypot(x-200,y-Y)>84){blink=t;return}
+ stopPet(petId);rub=0;letGo=boopAt=pawAt=askAt=slowAt=-5
+ // A slight favourite paw for a central reach. Cross-table targets take priority.
+ down=id;mode='waiting';since=t;px=x;py=y-Y;side=x>221?1:x<179?-1:random()<.68?-1:1
+ listen(t,x>200?1:-1)
+ let delay=turn===0?1.7+random()*.45:.72+random()**1.45*1.9
+ trick=turn>=1&&random()<min(.78,.38+streak*.16)?(random()<.5?1:2):0
+ if(trick)delay=max(delay,1.54+random()*.7)
+ feint=t+.52+random()*.24
+ wiggleSide=random()<.5?-1:1
+ wiggleAt=delay>1.14&&(turn===0||random()<.58)?t+delay-.56-random()*min(.36,delay-.95):-5
+ tipAt=t+.16+random()*max(0,delay-.67)
+ launch=t+delay;flight=turn===0?.465:clamp(.407+random()*.07-.033*streak,.301,.47)
+ hit=launch+flight;swipeSound=false;dozeAtRelease=0
+ tap(370,.105,.1);tap(950,.07,.13,true)
+}
+function lift(id){
+ if(down!==id)return
+ let t=now();advance(t);down=null;release=t
+ if(mode==='waiting'){
+  mode='early';early++;tap(490,.13,.059)
+ }else if(mode==='flying'){
+  mode='miss';streak++;turn++;early=0
+ }else if(mode==='caught'){
+  stopPet(petId)
+  dozeAtRelease=sleepiness(t);purr(false);stamp=t;mode='return'
+ }
+}
+function cancel(){stopPet(petId);down=null;mode='idle';purr(false);stamp=0;dozeAtRelease=0;rub=0;letGo=askAt=slowAt=-5}
+function advance(t){
+ if(mode==='waiting'&&t>=launch)mode='flying'
+ if((mode==='flying'||mode==='miss')&&!swipeSound&&t>launch+.09){tap(1800,.225,.12,true);swipeSound=true}
+ if((mode==='flying'||mode==='miss')&&t>=hit){
+  if(mode==='flying'){
+   mode='caught';turn++;streak=0;early=0
+   tap(185,.25,.33);tap(780,.18,.34,true)
+  }else{
+   mode='won';nextLick=0;tap(260,.135,.19);tap(1650,.12,.26,true);tap(410,.1,.08,false,.064)
+  }
+ }
+ if(mode==='caught'&&t>hit+.82){
+  purr(true)
+  if(rumble){let a=t-hit;rumble.g.gain.value=smooth(.82,1.92,a)*(.044+.026*sin(a*4));rumble.o.frequency.value=24+1.2*cos(a*4)}
+ }
+ if(mode==='won'&&nextLick<licks.length&&t-hit>=licks[nextLick]+.1){
+  if(t-hit<licks[nextLick]+.21)tap(2200,.112,.037,true)
+  nextLick++
+ }
+ if(mode==='early'&&t>release+.82||mode==='won'&&t>hit+finishGroom||mode==='return'&&t>max(hit+1.04,release+.61))mode='idle'
+}
+function point(e){let r=board.getBoundingClientRect();return [(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*H/r.height]}
+board.onpointerdown=e=>{
+ if(e.button!==0)return
+ e.preventDefault();board.setPointerCapture(e.pointerId)
+ if(mode==='caught')pet(...point(e),e.pointerId,true)
+ else if(e.isPrimary)start(...point(e),e.pointerId)
+}
+board.onpointermove=e=>{
+ if(e.pointerId===petId||mode==='caught'&&e.pointerId===down){
+  pet(...point(e),e.pointerId,false);return
+ }
+ if(!e.isPrimary)return
+ let [x,y]=point(e);lookX=x;lookY=y
+ if(down===e.pointerId&&mode==='waiting'){px=clamp(x,65,335);py=clamp(y-Y,-75,75)}
+}
+board.onpointerup=e=>{stopPet(e.pointerId);lift(e.pointerId)}
+board.onpointercancel=board.onlostpointercapture=e=>{stopPet(e.pointerId);if(down===e.pointerId)cancel()}
+board.oncontextmenu=e=>e.preventDefault()
+onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)start(200,Y,'key')}}
+onkeyup=e=>{if(e.code==='Space')lift('key')}
+onblur=cancel
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()})
+// Pose the cat in local coordinates. Its wrist and cheek follow the paw.
+function head(t,x,y,roll,scale,focus,close,wide,gx,gy,ear,sleep,smug,attention,relax){
+ face={x,y,roll,scale}
+ let boop=1-smooth(.23,.44,t-boopAt)
+ inside(x,y,roll,()=>{
+ c.scale(scale,scale)
+ for(let s of [-1,1]){
+  c.save();c.scale(s,1)
+  let u=t-flickAt
+  let flick=(s===flickSide?1:.12)*(.24*windowed(u,0,.074,.098,.23)-.07*windowed(u,.13,.22,.25,.36))
+  flick+=rub*max(0,brow)*clamp(.5+s*cheek)*(.18+.11*stroke*sin(19*(t-touchAt)))
+  inside(87,-49,(s===side?ear:ear*-.25)+flick-.155*attention+.105*relax+.007*s*gx,()=>{
+   fill('M-65 -8 Q-48 -39 13 -80 Q27 -89 29 -73 Q37 -27 29 28Z',ink)
+   fill('M-32 -19 Q-8 -48 14 -65 Q19 -68 20 -58 L20 -1Z','#b96657')
+   fill('M-24 -12 L0 -41 0 -29 15 -40 11 -19 25 -24 24 -5Z',ink)
+  })
+  c.restore()
+ }
+ fill('M-118 -45 C-90 -109 85 -108 118 -47 Q134 -17 133 2 L141 10 132 12 138 21 130 20 C122 72 61 89 0 89 C-75 89 -120 61 -131 22 L-140 24 -133 14 -142 11 -134 5 Q-134 -18 -118 -45',ink)
+ fill('M-88 63 Q-37 88 0 84 Q86 83 120 41 Q94 89 0 90 Q-62 88 -88 63',dark)
+ // One bent tuft
+ fill('M-27 -85 Q-17 -99 -4 -98 L-9 -91 Q5 -101 17 -94 L14 -88Z',ink)
+ for(let s of [-1,1]){
+  let ex=s*56,ey=-6
+  let op=1-close,rx=34+wide*2,ry=(34+wide*2)*op
+  if(op>.18){
+   oval(ex,ey,rx+2,ry+2,dark)
+   oval(ex,ey,rx,ry,eye)
+   c.save();c.beginPath();c.ellipse(ex,ey,rx,ry,0,0,TAU);c.clip()
+   let pupil=lerp(15.5,26,focus)+wide*2,dx=lerp(gx-s*4,-s*15,boop),dy=lerp(gy,11,boop)
+   oval(ex+dx,ey+dy,pupil,pupil*1.12,'#11151e')
+   oval(ex+dx-7,ey+dy-10,4.6,4.6,'#fffdf3')
+   oval(ex+dx+4,ey+dy-6,1.65,1.65,white)
+   c.restore()
+  }else line('M'+(ex-21)+' -4 q21 '+(14-26*max(smug,rub))+' 42 0',sleep>.4?'#b4937c':eye,3.6)
+  c.save();c.scale(s,1)
+  for(let k=0;k<3;k++){
+   let yy=30+k*8
+   let fan=(k-1)*attention*5+relax*11+2*sin(3*t+k*.7)*(1-attention)
+   let end=161-k*4-13*attention-5*relax
+   line('M86 '+yy+' Q124 '+(yy-10+k*6+fan*.35)+' '+end+' '+(yy-13+k*10+fan),dark,2.5)
+   line('M86 '+yy+' Q113 '+(yy-7+k*4+fan*.2)+' 123 '+(yy-8+k*6+fan*.45),'#d9c2a5',1.45)
+  }
+  c.restore()
+ }
+ fill('M-7 16 Q0 13 7 16 C10 18 4 24 0 24 C-3 24 -10 19 -7 16',nose)
+ line('M0 24 v4 q-9 12 -17 3 M0 28 q9 12 17 3',white,2.15)
+ if(smug>.6)fill('M-6 34Q0 31 6 34 Q5 48 -2 44 Q-6 43 -6 34',nose)
+ })
+}
+function paw(x,y,r,angle,spread,press,s){
+ inside(x,y,angle,()=>{
+ c.scale(s*r*(1+press*.14),r*(1-press*.13))
+ fill('M-28 3 C-35 -17 -23 -34 -3 -35 C20 -36 32 -18 28 5Z',white)
+ for(let i=-1;i<=1;i++){
+  let tx=i*(18+spread*6)
+  oval(tx,4+(!i?4:0),13.7,18+spread*2,'#dcab88')
+  oval(tx,2+(!i?4:0),13.7,18+spread*2,white)
+ }
+ for(let i of [-1,1])line('M'+(i*(10+spread*3))+' 19 q'+(-i*3)+' -6 '+(-i*1)+' -12','#dba581',1.6)
+ })
+}
+function print(x,y,t){
+ c.save();c.globalAlpha=clamp(1-(t-stamp)/2)
+ inside(x,y,-.13,()=>{
+ fill('M-13 3 Q0 -17 13 3 C26 18 10 19 4 16 Q0 15 -4 16 C-19 22 -22 11 -13 3',rust)
+ for(let i of [-1,1]){
+  oval(i*8,-14,5.6,8,rust,i*.16);oval(i*20,-5,5,7,rust,i*.47)
+ }
+ })
+ c.restore()
+}
+function finger(t,x=200,y=Y,winner=false){
+ if(winner)oval(x,y,36,36,ink)
+ ring(x,y,35,'#fff2cf',2.1)
+ if(!winner){
+  let a=(t*.66)%1
+  ring(x,y,36+16*a,'rgba(255,247,213,'+(.85*(1-a)**2)+')',1.6)
+ }
+ inside(x,y,0,()=>{
+ for(let p of ['M-15 -3 C-15 -24 15 -24 15 -3','M-16 4 C-11 1 -17 -13 0 -13 C14 -13 8 4 15 9','M-13 10 C-5 1 -14 -8 0 -8 C9 -8 2 6 12 13','M-9 14 Q-4 10 -4 1 Q-4 -4 0 -4 Q3 -4 3 3 Q3 11 8 16','M-4 17 Q0 10 0 1 M2 14 l2 4'])line(p,white,1.85)
+ })
+}
+// The crown lands on the winner and follows the cat's head through its bow.
+function crown(age,angle){
+ if(age<=0)return
+ const land=smooth(0,.16,age),bounce=sin(Math.PI*clamp((age-.16)/.19))
+ const size=.65+.35*land+.08*bounce
+ inside(0,-21*(1-land)-5*bounce,angle+.25*(1-land)-.09*bounce,()=>{
+  c.globalAlpha*=smooth(0,.08,age)
+  c.scale(size,size)
+  const shape='M-28 0 L-36 -36 L-15 -23 L0 -46 L15 -23 L36 -36 L28 0 Q0 5 -28 0 Z'
+  fill(shape,'#ffce39')
+  fill('M-29 -9 Q0 -5 29 -9 L28 0 Q0 5 -28 0Z','#fa9133')
+  line(shape,ink,3.3)
+  line('M-29 -9 Q0 -5 29 -9',ink,2.4)
+  for(let s of [-1,0,1]){
+   let y=s?-36:-46
+   oval(s*36,y,5.4,5.4,ink)
+   oval(s*36,y,3,3,'#ffdf62')
+  }
+  fill('M0 -32 L7 -22 L0 -13 L-7 -22Z',ink)
+  fill('M0 -28 L4 -22 L0 -17 L-4 -22Z','#ff614b')
+ })
+}
+function tongue(x,y,roll,scale,reach,elapsed){
+ if(reach<=0)return
+ inside(x,y,roll,()=>{
+  c.scale(scale*side,scale)
+  c.translate(0,32)
+  let phase=elapsed-(elapsed>=licks[1]?licks[1]:licks[0])
+  let sweep=smooth(.105,.225,phase)
+  c.rotate(.33*sweep-.11)
+  c.scale(.78+.37*smooth(.04,.12,phase),reach*(1-.1*sweep))
+  fill('M-7 0 Q-4 17 10 26 C19 33 29 21 20 15 Q12 10 6 0 Q0 -3 -7 0','#fe8878')
+  line('M1 3 Q5 12 13 17','#d65752',1.45)
+ })
+}
+let last=now(),lx=0,neck=0,tailPhase=0,temper=0
+function draw(){
+ let t=now(),dt=min(.08,t-last);last=t;advance(t)
+ petPose(t,dt)
+ let idle=mode==='idle',wait=mode==='waiting',tooSoon=mode==='early',win=mode==='won',ret=mode==='return',got=mode==='caught'
+ let attacking=!idle&&!wait&&!tooSoon,k=attacking?clamp((t-launch)/flight):0
+ let elapsed=t-hit
+ let groom=win?windowed(elapsed,.41,.74,1.37,finishGroom):0
+ let lick=win?lickAt(elapsed):0
+ let stare=win?windowed(elapsed,.03,.14,.43,.73):0
+ // Even a finger lifted just after impact gets a full look of triumph.
+ let proud=got||ret?windowed(elapsed,.10,.30,.60,.97):0
+ let retract=win?smooth(.41,.77,elapsed):ret?smooth(.09,.55,t-max(release,hit+.40)):0
+ let approach=attacking?(1-retract):0, active=(wait||attacking)?smooth(0,.22,t-since)*(1-retract):0
+ let lean=active*(1-smooth(.04,.72,k))
+ let settle=lean*smooth(.24,.55,t-since)
+ let wiggleTime=t-wiggleAt
+ let wiggle=lean*wiggleSide*windowed(wiggleTime,0,.1,.26,.45)*sin(32*wiggleTime)
+ let fake=wait&&trick&&t>feint?sin(Math.PI*clamp((t-feint)/.46))**2:0
+ let flightY=smooth(.24,1,k**1.65)*approach,liftP=sin(Math.PI*smooth(0,.68,k))*approach
+ let squash=attacking&&t>=hit?sin(clamp((t-hit)/.18)*Math.PI):0
+ let sleep=got?sleepiness(t):ret?dozeAtRelease*(1-smooth(0,.46,t-release)):0
+ let surprise=tooSoon?sin(Math.PI*clamp((t-release)/.82))**.62:0
+ let breath=sin(2.6*t)*(1-.91*settle),ear=sin(t*4)*.015*(1-settle)
+ if(t>nextFlick&&(idle||sleep>.95))listen(t,random()<.5?-1:1)
+ let pause=t-askAt,ask=idle?windowed(pause,.18,.52,.68,1.18):0
+ if(t>nextBlink&&idle&&rub<.1&&pause>1.5){
+  if(random()<.42)slowAt=t
+  else blink=t
+  nextBlink=t+2.6+random()*3.5
+ }
+ let u=t-slowAt
+ let slow=.54*windowed(u,0,.16,.18,.36)+.94*windowed(u,.29,.60,.87,1.28)
+ let closed=max(slow,1-smooth(0,.083,abs(t-blink-.078)),sleep,win?windowed(elapsed,.62,.77,1.32,1.46):0,
+  got||ret?windowed(elapsed,.46,.55,.63,.75):0)
+ let curious=idle?sin(t*1.09)*.036:0
+ let tilt=curious+side*(surprise*.32+sleep*.34+fake*.16+.18*stare-.14*groom-.09*proud)
+ let look=idle&&lookY?clamp((lookX-200)/170,-1,1):active*((px-200)/90)+(trick===2?fake*1.45:0)
+ lx=lerp(lx,look,1-exp(-dt*30))
+ neck=lerp(neck,lx,1-exp(-dt*9))
+ let hx=200+neck*13+side*flightY*18-side*sleep*30,hy=E-103+breath*2.4+lean*25+settle*14-surprise*16+flightY*55+sleep*82+fake*11+squash*7
+ hx+=wiggle*3.4
+ tilt+=wiggle*.023
+ hy+=slow*4
+ let zoom=1+flightY*.09+sleep*.025
+ hx+=side*(groom*13+lick*4)
+ hy+=groom*9+lick*6-proud*22+stare*6
+ ear+=.18*stare-.14*groom
+ let boop=1-smooth(.23,.44,t-boopAt),nuzzle=rub*(1-boop)
+ let press=ask*(1-.55*nuzzle)
+ tilt+=nuzzle*(cheek*.21+sin(5*t)*.035)+press*askSide*.24
+ hx+=nuzzle*(cheek*23+sin(5*t)*4)+press*askSide*27
+ hy+=nuzzle*(-11-brow*10+4*cos(5*t)+stroke*3)+boop*8-press*21
+ zoom+=nuzzle*.032-boop*.035
+ closed=max(closed,nuzzle,ask)*(1-boop)
+ let armX=lerp(200+side*101,px,flightY),armY=E+14+flightY*(Y+py-E-14)-liftP*45
+ let radius=1+flightY*.64+liftP*.23
+ // Transform the paw from face coordinates so it meets the tongue on either side.
+ if(groom>0){
+  let u=side*(28-3*lick),v=73-5*lick
+  armX=lerp(armX,hx+zoom*(u*cos(tilt)-v*sin(tilt)),groom)
+  armY=lerp(armY,hy+zoom*(u*sin(tilt)+v*cos(tilt)),groom)
+  radius+=.09*groom
+ }
+ c.drawImage(sky,0,0,400,H)
+ temper=lerp(temper,clamp(streak/3)*(1-nuzzle),1-exp(-dt*4))
+ tailPhase+=dt*(1.52+temper*4.7)
+ let tail=sin(tailPhase)*(13+temper*17)*(1-.94*settle)*(1-.96*sleep)+nuzzle*8*sin(t*5)
+ let tick=t-tipAt
+ let twitch=lean*windowed(tick,0,.08,.31,.51)*sin(tick*28)*(16+temper*8)
+ let low=settle*51+sleep*24
+ let tip=clamp(-20+tail+twitch-temper*8,-66,9)
+ line('M'+(312+wiggle*12)+' '+E+' Q383 '+(E-12)+' 376 '+(E-92+tail*.5+low*.52)+' q-5 -49 '+tip+' '+(-65+low*.48+temper*13*cos(tailPhase)*(1-settle)),ink,26)
+ oval(200+wiggle*13,E+14+settle*6,146,110,dark)
+ oval(200,E+66*flightY,76,76,white)
+ c.drawImage(desk,0,0,400,H)
+ oval(179,E+15,196,29,'#a1433233',-.045)
+ oval(199,E+6,145,13,'#75352c44')
+ if(idle){
+  if(stamp&&t-stamp<1.65)print(px,Y+py,t)
+  if(!stamp||t-stamp>1.15)finger(t)
+  else ring(200,Y,35,white,1.8)
+ }else if(tooSoon)ring(200,Y,35,'#fff2cf6b',2)
+ if(attacking){
+  let cast=14+liftP*21
+  c.save();c.globalAlpha=1-.7*groom
+  line('M'+(200+side*96)+' '+(E+3)+' L'+(armX-cast)+' '+max(E+5,armY+cast), '#92322644',54+25*flightY)
+  oval(armX-cast,max(E+14,armY+cast),33*radius,18*radius,'#8f34252e')
+  c.restore()
+ }
+ if(flightY>.2)oval(hx-18,E+20+sleep*74,132,30+sleep*34,'#9c3c292b')
+ for(let s of [-1,1]){
+  if(s===side&&attacking)continue
+  let x=200+s*101,y=E+14
+  oval(x-7,y+16,34,12,'#79332769')
+  let curl=(s===pawSide?sin(Math.PI*clamp((t-pawAt)/.36)):0)
+  let knead=nuzzle*smooth(.48,.98,t-touchAt)*max(0,s*sin(6.75*(t-touchAt)+.35*sin(t*2)))**1.5
+  paw(x,y+10*knead-13*curl,1,-.09*s-.18*s*curl,curl+.62*knead,knead*.78,s)
+ }
+ if(attacking){
+  let x0=200+side*100
+  if(flightY>.02&&groom<.55){
+   line('M'+x0+' '+(E-18)+' Q'+(x0+side*20)+' '+(E+55)+' '+armX+' '+armY,ink,58+flightY*16)
+   line('M'+lerp(x0,armX,.8)+' '+lerp(E,armY,.8)+' L'+armX+' '+armY,white,54+flightY*14)
+  }
+ }
+ let glance=win?windowed(elapsed,1.31,1.42,1.51,finishGroom):0
+ let gx=lerp(lx*12,clamp((armX-hx)/8,-10,10)+side*6,stare+groom*(1-stare))*(1-proud)*(1-glance)
+ let gy=clamp((idle&&lookY?lookY-hy:Y-hy)/240,-1,1)*10-4*sleep
+ gy=lerp(gy+stare*6,-7,max(proud,glance))
+ let focus=clamp(active*(.79-.33*settle)-.45*fake+surprise-.52*stare+.24*proud)
+ head(t,hx,hy,tilt,zoom,focus,closed,surprise+stare,gx,gy,ear+fake*.32,sleep,max(proud,sleep,ask),lean,max(nuzzle,ask,sleep,slow))
+ if((got||ret)&&elapsed<1.04){
+  inside(hx,hy,tilt,()=>{
+   c.globalAlpha=1-smooth(.84,1.04,elapsed)
+   c.scale(zoom,zoom)
+   c.translate(12*side,-87)
+   crown(elapsed-.07,.11*side)
+  })
+ }
+ if(attacking){
+  if(groom>.02){
+   c.save()
+   c.globalAlpha=smooth(.02,.5,groom)
+   let elbow=200+side*98
+   line('M'+elbow+' '+(E-8)+' Q'+elbow+' '+(E+42)+' '+armX+' '+armY,ink,54)
+   c.restore()
+  }
+  let pawAngle=side*(-.09+flightY*.33+groom*2.81)
+  paw(armX,armY,radius,pawAngle,liftP+.38*flightY*(1-sleep),squash+sleep*.52,side)
+  tongue(hx,hy,tilt,zoom,lick,elapsed)
+  if(k>.48&&k<.96){
+   for(let s of [-1,1]){
+    let x=armX+s*radius*38
+    line('M'+x+' '+armY+' l'+(side*13)+' -48',white,2.5)
+    line('M'+(x+s*7)+' '+(armY-28)+' l'+(side*7)+' -23',white,1.4)
+   }
+  }
+ }
+ if(t>hit&&attacking&&t-hit<.24){
+  c.save();c.globalAlpha=1-smooth(.08,.24,t-hit)
+  for(let i=0;i<13;i++){
+   let a=TAU*i/13,r=55+(t-hit)*128,l=i%2?23:12
+   line('M'+(armX+cos(a)*r)+' '+(armY+sin(a)*r)+' l'+(cos(a)*l)+' '+(sin(a)*l),white,3)
+  }c.restore()
+ }
+ // Wait for the cat's paw to clear the fingerprint before crowning it.
+ if(win&&elapsed>.51){
+  let settle=smooth(.51,.84,elapsed)
+  inside(lerp(px,200,settle),lerp(Y+py,Y,settle),0,()=>{
+   c.globalAlpha=windowed(elapsed,.51,.64,1.46,finishGroom)
+   finger(t,0,0,true)
+   c.translate(0,-30)
+   crown(elapsed-.59,-.13)
+  })
+ }
+ let top=(E-241)*.51
+ if(idle)label(turn||early>1?'猫の手が動いたら、離す。':'丸に指を置く。',top,1-max(rub,ask,idle&&pause<.52?1:0))
+ if(wait||mode==='flying'||mode==='miss')label('猫の手が動いたら、離す。',top)
+ if(tooSoon)label(early>=2?'指は置いたまま。':'まだ。',top)
+ c.drawImage(grain,0,0,400,H)
+ requestAnimationFrame(draw)
+}
+draw()
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => console.warn('オフライン用に保存できませんでした。'))
+}
+</script>
+</body>
+</html>
